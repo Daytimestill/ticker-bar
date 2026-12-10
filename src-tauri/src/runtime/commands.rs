@@ -234,6 +234,14 @@ fn normalized_symbols(config: &AppConfig) -> Vec<String> {
     symbols
 }
 
+fn only_appearance_changed(saved: &AppConfig, draft: &AppConfig) -> bool {
+    saved.appearance != draft.appearance
+        && &AppConfig {
+            appearance: draft.appearance,
+            ..saved.clone()
+        } == draft
+}
+
 #[tauri::command]
 pub(super) async fn save_user_config(
     app: AppHandle,
@@ -253,11 +261,19 @@ pub(super) async fn save_user_config(
     }
     config.validate().map_err(|error| error.to_string())?;
 
-    let stored_config = state
-        .config
-        .read()
-        .map_err(|_| "无法保存设置：内部状态已损坏".to_owned())?
-        .clone();
+    let stored_config = {
+        let mut saved = state
+            .config
+            .write()
+            .map_err(|_| "无法保存设置：内部状态已损坏".to_owned())?;
+        if only_appearance_changed(&saved, &config) {
+            // 换主题不需要联网，也不需要重设登录启动或全局快捷键。
+            save_config(&state.config_path, &config).map_err(|error| error.to_string())?;
+            *saved = config.clone();
+            return Ok(config);
+        }
+        saved.clone()
+    };
     let quote_identity_changed = stored_config.provider != config.provider
         || normalized_symbols(&stored_config) != normalized_symbols(&config);
 
@@ -290,6 +306,7 @@ pub(super) async fn save_user_config(
         .config
         .write()
         .map_err(|_| "无法保存设置：内部状态已损坏".to_owned())? = config.clone();
+    state.refresh_schedule_changed.notify_one();
 
     match prefetched {
         Some(updates) => {
@@ -334,4 +351,24 @@ pub(super) async fn save_user_config(
     refresh_result.map_err(|error| format!("设置已保存，但行情刷新失败：{error}"))?;
 
     Ok(config)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AccentColor, ColorMode};
+
+    #[test]
+    fn appearance_only_saves_can_skip_unrelated_runtime_updates() {
+        let saved = AppConfig::default();
+        let mut draft = saved.clone();
+        assert!(!only_appearance_changed(&saved, &draft));
+
+        draft.appearance.mode = ColorMode::Light;
+        draft.appearance.accent = AccentColor::Ocean;
+        assert!(only_appearance_changed(&saved, &draft));
+
+        draft.stocks[0].short_name = "新名称".into();
+        assert!(!only_appearance_changed(&saved, &draft));
+    }
 }

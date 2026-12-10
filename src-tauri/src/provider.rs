@@ -6,6 +6,9 @@ use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset, Week
 
 use crate::{ConnectionState, DomainError, QuoteSnapshot, StockConfig};
 
+mod market_hours;
+pub(crate) use market_hours::{QuoteWindow, quote_window};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderUpdate {
     pub quote: QuoteSnapshot,

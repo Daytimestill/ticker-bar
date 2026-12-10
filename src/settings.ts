@@ -79,6 +79,29 @@ export interface AlertRule {
   lastTriggeredDay: string | null
 }
 
+export const colorModes = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+] as const
+
+export const accentPresets = [
+  { value: 'iris', label: '鸢尾紫' },
+  { value: 'ocean', label: '海湾蓝' },
+  { value: 'pine', label: '松针绿' },
+  { value: 'copper', label: '暖铜棕' },
+  { value: 'rose', label: '莓果红' },
+] as const
+
+export interface AppearanceConfig {
+  mode: (typeof colorModes)[number]['value']
+  accent: (typeof accentPresets)[number]['value']
+}
+
+export const defaultAppearance: Readonly<AppearanceConfig> = {
+  mode: 'dark',
+  accent: 'iris',
+}
+
 export interface AppConfig {
   schemaVersion: number
   provider: ProviderKind
@@ -90,6 +113,7 @@ export interface AppConfig {
   quickViewEnabled: boolean
   quickViewShortcut: string
   quickViewSort: QuickViewSort
+  appearance: AppearanceConfig
   trayThrottleMs: number
 }
 
@@ -237,6 +261,7 @@ export interface QuickViewRow {
 
 export interface QuickViewSnapshot {
   shortcut: string
+  appearance: AppearanceConfig
   connection: ConnectionState
   rows: QuickViewRow[]
   totals: PortfolioTotal[]
@@ -421,6 +446,7 @@ export function createDefaultConfig(): AppConfig {
     quickViewEnabled: true,
     quickViewShortcut: 'Control+Command+T',
     quickViewSort: 'positionFirst',
+    appearance: { ...defaultAppearance },
     trayThrottleMs: 3_000,
   }
 }

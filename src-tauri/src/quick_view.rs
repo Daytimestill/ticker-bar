@@ -4,8 +4,8 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 
 use crate::{
-    AppConfig, ConnectionState, PortfolioTotal, ProviderUpdate, QuickViewSort, StockConfig,
-    calculate_position, summarize_portfolio,
+    AppConfig, AppearanceConfig, ConnectionState, PortfolioTotal, ProviderUpdate, QuickViewSort,
+    StockConfig, calculate_position, summarize_portfolio,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -25,6 +25,7 @@ pub struct QuickViewRow {
 #[serde(rename_all = "camelCase")]
 pub struct QuickViewSnapshot {
     pub shortcut: String,
+    pub appearance: AppearanceConfig,
     pub connection: ConnectionState,
     pub rows: Vec<QuickViewRow>,
     pub totals: Vec<PortfolioTotal>,
@@ -104,6 +105,7 @@ pub fn build_quick_view_snapshot(
 
     QuickViewSnapshot {
         shortcut: config.quick_view_shortcut.clone(),
+        appearance: config.appearance,
         connection: transport,
         rows,
         totals: portfolio.totals,

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import {
   currencyName,
+  defaultAppearance,
   errorText,
   quickViewShortcutLabel,
   type ConnectionState,
@@ -10,6 +11,7 @@ import {
 } from '../settings'
 
 const snapshot = ref<QuickViewSnapshot | null>(null)
+const appearance = computed(() => snapshot.value?.appearance ?? defaultAppearance)
 const loading = ref(true)
 const loadError = ref('')
 let refreshTimer: ReturnType<typeof setInterval> | null = null
@@ -127,7 +129,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="quick-shell">
+  <main class="quick-shell" :data-theme="appearance.mode" :data-accent="appearance.accent">
     <section class="quick-panel" aria-label="TickerBar 实时速览">
       <header class="quick-head">
         <div class="quick-brand">
@@ -236,18 +238,12 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .quick-shell {
-  --quick-panel: rgb(27 29 34 / 96%);
-  --quick-line: rgb(255 255 255 / 9%);
-  --quick-muted: rgb(242 245 248 / 51%);
-  --quick-text: #f5f7f9;
-  --quick-up: #ff666d;
-  --quick-down: #40d39c;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
   /* 只留 1px 安全边，保证圆角描边完整落在透明窗口内。 */
   padding: 1px;
-  color: var(--quick-text);
+  color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
 }
 
@@ -257,14 +253,14 @@ onBeforeUnmount(() => {
   height: 100%;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 16%);
+  border: 1px solid var(--line-strong);
   border-radius: 21px;
   padding: 17px;
   background:
-    linear-gradient(145deg, rgb(255 255 255 / 6%), transparent 45%),
-    var(--quick-panel);
+    linear-gradient(145deg, var(--surface-hover), transparent 45%),
+    var(--panel);
   /* 外阴影会被透明 WebView 的矩形边界裁切成假边框，只保留内高光。 */
-  box-shadow: inset 0 1px rgb(255 255 255 / 7%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 9%);
   backdrop-filter: blur(34px) saturate(145%);
 }
 
@@ -282,12 +278,12 @@ onBeforeUnmount(() => {
 .quick-brand { gap: 10px; }
 .quick-brand > span:last-child { align-items: flex-start; flex-direction: column; }
 .quick-brand strong { font-size: 14px; line-height: 1.2; }
-.quick-brand small { display: flex; align-items: center; gap: 5px; margin-top: 3px; color: var(--quick-muted); font-size: 10px; }
-.quick-brand i { width: 6px; height: 6px; border-radius: 50%; background: #55dc9b; box-shadow: 0 0 0 4px rgb(85 220 155 / 10%); }
+.quick-brand small { display: flex; align-items: center; gap: 5px; margin-top: 3px; color: var(--text-tertiary); font-size: 10px; }
+.quick-brand i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px rgb(var(--success-rgb) / 10%); }
 .quick-brand i.state-disconnected,
-.quick-brand i.state-authenticationFailed { background: var(--quick-up); box-shadow: 0 0 0 4px rgb(255 102 109 / 10%); }
+.quick-brand i.state-authenticationFailed { background: var(--gain); box-shadow: 0 0 0 4px rgb(var(--danger-rgb) / 10%); }
 .quick-brand i.state-delayed,
-.quick-brand i.state-closed { background: #f6bf62; box-shadow: 0 0 0 4px rgb(246 191 98 / 10%); }
+.quick-brand i.state-closed { background: var(--warning); box-shadow: 0 0 0 4px rgb(var(--warning-rgb) / 10%); }
 
 .quick-logo {
   display: grid;
@@ -295,48 +291,48 @@ onBeforeUnmount(() => {
   height: 29px;
   place-items: center;
   border-radius: 9px;
-  color: #0a183a;
-  background: linear-gradient(145deg, #a8c3ff, #5e84e8);
-  box-shadow: inset 0 1px rgb(255 255 255 / 45%), 0 4px 12px rgb(77 111 206 / 32%);
+  color: white;
+  background: linear-gradient(145deg, var(--accent-fill), var(--accent-fill-hover));
+  box-shadow: inset 0 1px rgb(255 255 255 / 22%), 0 3px 9px rgb(var(--accent-rgb) / 12%);
 }
 .quick-logo svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.quick-icon-button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 9px; padding: 0; color: rgb(255 255 255 / 66%); background: rgb(255 255 255 / 6%); }
+.quick-icon-button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 9px; padding: 0; color: var(--text-secondary); background: var(--surface-hover); }
 .quick-icon-button svg { width: 18px; height: 18px; fill: currentColor; }
-.quick-icon-button:hover { color: white; background: rgb(255 255 255 / 10%); }
+.quick-icon-button:hover { color: var(--accent); background: var(--accent-soft); }
 
 .quick-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
 .quick-total,
-.quick-empty-total { border: 1px solid rgb(255 255 255 / 7%); border-radius: 15px; padding: 15px 17px; background: radial-gradient(circle at 85% 20%, rgb(255 103 112 / 11%), transparent 39%), rgb(255 255 255 / 4%); }
-.quick-total-label { justify-content: space-between; color: var(--quick-muted); font-size: 10px; }
+.quick-empty-total { border: 1px solid var(--line); border-radius: 15px; padding: 15px 17px; background: var(--surface); }
+.quick-total-label { justify-content: space-between; color: var(--text-tertiary); font-size: 10px; }
 .quick-total-value { align-items: baseline; gap: 10px; margin-top: 7px; }
 .quick-total-value strong { font-size: 26px; letter-spacing: -.55px; line-height: 1.1; }
 .quick-total-value em { font-size: 11px; font-style: normal; font-weight: 700; }
-.quick-empty-total { display: flex; align-items: center; justify-content: space-between; color: var(--quick-muted); font-size: 11px; }
-.quick-empty-total strong { color: rgb(255 255 255 / 58%); font-size: 13px; }
+.quick-empty-total { display: flex; align-items: center; justify-content: space-between; color: var(--text-tertiary); font-size: 11px; }
+.quick-empty-total strong { color: var(--text-secondary); font-size: 13px; }
 
 .quick-table-head,
 .quick-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 72px 88px; column-gap: 7px; align-items: center; }
-.quick-table-head { padding: 14px 11px 7px; color: rgb(255 255 255 / 32%); font-size: 9px; }
+.quick-table-head { padding: 14px 11px 7px; color: var(--text-tertiary); font-size: 10px; }
 .quick-table-head span:not(:first-child) { text-align: right; }
-.quick-list { min-height: 0; overflow: auto; border: 1px solid rgb(255 255 255 / 7%); border-radius: 14px; background: rgb(255 255 255 / 2.5%); scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 16%) transparent; }
-.quick-row { min-height: 57px; border-bottom: 1px solid var(--quick-line); padding: 9px 11px; }
+.quick-list { min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-subtle); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.quick-row { min-height: 57px; border-bottom: 1px solid var(--line); padding: 9px 11px; }
 .quick-row:last-child { border-bottom: 0; }
 .quick-identity { min-width: 0; }
 .quick-identity strong,
 .quick-identity small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-identity strong { font-size: 12px; }
-.quick-identity small { margin-top: 3px; color: rgb(255 255 255 / 34%); font-size: 9px; letter-spacing: .2px; }
+.quick-identity small { margin-top: 3px; color: var(--text-tertiary); font-size: 10px; letter-spacing: .2px; }
 .quick-number { text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
-.tone-up { color: var(--quick-up); }
-.tone-down { color: var(--quick-down); }
-.tone-flat { color: rgb(255 255 255 / 66%); }
+.tone-up { color: var(--gain); }
+.tone-down { color: var(--loss); }
+.tone-flat { color: var(--text-secondary); }
 
-.quick-state { display: grid; min-height: 270px; place-content: center; justify-items: center; gap: 8px; color: var(--quick-muted); text-align: center; }
-.quick-state strong { color: var(--quick-text); font-size: 14px; }
+.quick-state { display: grid; min-height: 270px; place-content: center; justify-items: center; gap: 8px; color: var(--text-tertiary); text-align: center; }
+.quick-state strong { color: var(--text); font-size: 14px; }
 .quick-state small { max-width: 300px; line-height: 1.5; }
-.quick-state button { border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px; padding: 6px 14px; color: var(--quick-text); background: rgb(255 255 255 / 7%); }
-.quick-warning { margin: 9px 3px 0; color: #f1bf6c; font-size: 9px; }
-.quick-foot { justify-content: space-between; margin-top: auto; padding: 12px 3px 0; color: rgb(255 255 255 / 31%); font-size: 9px; }
+.quick-state button { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; color: var(--text); background: var(--surface-hover); }
+.quick-warning { margin: 9px 3px 0; color: var(--warning); font-size: 10px; }
+.quick-foot { justify-content: space-between; margin-top: auto; padding: 12px 3px 0; color: var(--text-tertiary); font-size: 10px; }
 .quick-foot > span:last-child { display: flex; align-items: center; gap: 3px; }
-.quick-foot kbd { display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center; border: 1px solid rgb(255 255 255 / 10%); border-radius: 5px; padding: 0 4px; color: rgb(255 255 255 / 55%); background: rgb(255 255 255 / 5%); font: inherit; }
+.quick-foot kbd { display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; color: var(--text-secondary); background: var(--surface-subtle); font: inherit; }
 </style>

@@ -38,10 +38,10 @@ describe('settings layout wrapping rules', () => {
     )
   })
 
-  it('uses the approved graphite visual system instead of light cards', () => {
+  it('retains the graphite shell while providing a distinct light palette', () => {
     expect(stylesheet).toMatch(/--canvas:\s*#111217;/)
     expect(stylesheet).toMatch(/--surface:\s*rgb\(255 255 255 \/ 4%\);/)
-    expect(stylesheet).toMatch(/--accent:\s*#7c73f1;/)
+    expect(stylesheet).toMatch(/\[data-theme="light"\]\s*\{[^}]*color-scheme:\s*light;[^}]*--canvas:\s*#f6f7fa;/s)
     expect(stylesheet).toMatch(
       /\.settings-shell\s*\{[^}]*background:[^;}]*radial-gradient[^;}]*linear-gradient/s,
     )
@@ -95,8 +95,15 @@ describe('settings layout wrapping rules', () => {
     expect(stylesheet).toMatch(/--control-height:\s*36px;/)
     expect(stylesheet).toMatch(/--control-height-compact:\s*30px;/)
     expect(stylesheet).toMatch(
-      /select\s*\{[^}]*appearance:\s*none;[^}]*background-image:\s*url\(/s,
+      /select\s*\{[^}]*appearance:\s*none;[^}]*background-image:\s*var\(--select-arrow\);[^}]*background-repeat:\s*no-repeat;/s,
     )
+  })
+
+  it('does not reset themed select arrow positioning in the shortcut controls', () => {
+    const shortcutStyles = stylesheet.matchAll(/\.shortcut-picker select(?::disabled)?\s*\{([^}]*)\}/g)
+    for (const [, declarations] of shortcutStyles) {
+      expect(declarations).not.toMatch(/\bbackground\s*:/)
+    }
   })
 
   it('uses a compact density scale without shrinking the body text', () => {

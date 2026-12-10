@@ -90,6 +90,21 @@ describe('QuickView', () => {
     expect(wrapper.text()).toContain('10:23:06')
   })
 
+  it('applies saved appearance on launch and updates it with the next cached snapshot', async () => {
+    vi.useFakeTimers()
+    invoke.mockResolvedValueOnce({ ...snapshot, appearance: { mode: 'light', accent: 'ocean' } })
+    const wrapper = mount(QuickView)
+    await flushPromises()
+    expect(wrapper.attributes('data-theme')).toBe('light')
+    expect(wrapper.attributes('data-accent')).toBe('ocean')
+
+    invoke.mockResolvedValueOnce({ ...snapshot, appearance: { mode: 'dark', accent: 'pine' } })
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(wrapper.attributes('data-theme')).toBe('dark')
+    expect(wrapper.attributes('data-accent')).toBe('pine')
+    wrapper.unmount()
+  })
+
   it('closes with Escape and opens the full settings window from the menu button', async () => {
     const wrapper = mount(QuickView)
     await flushPromises()

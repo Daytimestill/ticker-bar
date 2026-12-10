@@ -11,8 +11,8 @@ mod storage;
 
 pub use alerts::{AlertComparator, AlertMetric, AlertNotification, AlertRepeat, AlertRule};
 pub use config::{
-    AppConfig, CONFIG_SCHEMA_VERSION, DisplayPreset, MAX_STOCKS, ProviderKind, QuickViewSort,
-    StockConfig, apply_display_preset,
+    AccentColor, AppConfig, AppearanceConfig, CONFIG_SCHEMA_VERSION, ColorMode, DisplayPreset,
+    MAX_STOCKS, ProviderKind, QuickViewSort, StockConfig, apply_display_preset,
 };
 pub use domain::{
     CompactStyle, ConnectionState, DisplayConfig, DisplayMetric, DomainError, MetricConfig,

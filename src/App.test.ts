@@ -123,6 +123,40 @@ describe('TickerBar settings window', () => {
     ).toBe(true)
   })
 
+  it('previews mode and accent independently, restores the saved choice, and persists on save', async () => {
+    const stored = { ...createDefaultConfig(), appearance: { mode: 'light', accent: 'ocean' } }
+    invoke.mockResolvedValueOnce(stored)
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.get('[data-testid="nav-appearance"]').trigger('click')
+    const shell = wrapper.get('main')
+    expect(shell.attributes('data-theme')).toBe('light')
+    expect(shell.attributes('data-accent')).toBe('ocean')
+
+    await wrapper.get('input[value="dark"]').setValue(true)
+    expect(shell.attributes('data-theme')).toBe('dark')
+    expect(shell.attributes('data-accent')).toBe('ocean')
+    await wrapper.get('input[value="pine"]').setValue(true)
+    expect(shell.attributes('data-accent')).toBe('pine')
+    expect(invoke).not.toHaveBeenCalledWith('save_user_config', expect.anything())
+
+    await wrapper.get('[data-testid="discard"]').trigger('click')
+    expect(shell.attributes('data-theme')).toBe('light')
+    expect(shell.attributes('data-accent')).toBe('ocean')
+
+    await wrapper.get('input[value="pine"]').setValue(true)
+    const saved = { ...stored, appearance: { mode: 'light', accent: 'pine' } }
+    const respond = invoke.getMockImplementation()!
+    invoke.mockImplementation((command: string, ...args: unknown[]) =>
+      command === 'save_user_config' ? Promise.resolve(saved) : respond(command, ...args),
+    )
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(invoke).toHaveBeenCalledWith('save_user_config', { config: saved })
+    expect(shell.attributes('data-accent')).toBe('pine')
+    wrapper.unmount()
+  })
+
   it('guides a first-time user and lands on the stock section afterwards', async () => {
     invoke.mockImplementation((command: string) => {
       if (command === 'get_config') return Promise.resolve(createDefaultConfig())

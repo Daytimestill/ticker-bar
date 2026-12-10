@@ -1,6 +1,6 @@
 [package]
 name = "tickerbar"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 description = "在 macOS 菜单栏显示股票价格、涨跌与持仓收益的本地工具"
 license = "MIT"
@@ -23,6 +23,11 @@ tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
 time = { version = "0.3", features = ["formatting", "local-offset"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSNotification", "NSOperation", "NSString", "block2"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

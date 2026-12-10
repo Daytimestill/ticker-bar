@@ -28,6 +28,24 @@ fn update(symbol: &str, name: &str, price: &str, previous_close: &str) -> Provid
 }
 
 #[test]
+fn includes_the_saved_appearance_even_when_quotes_are_unavailable() {
+    let mut saved = serde_json::to_value(AppConfig::default()).unwrap();
+    saved["appearance"] = serde_json::json!({"mode": "light", "accent": "pine"});
+    let config = serde_json::from_value(saved.clone()).unwrap();
+    let snapshot = build_quick_view_snapshot(
+        &config,
+        &HashMap::new(),
+        ConnectionState::Disconnected,
+        None,
+        None,
+    );
+    assert_eq!(
+        serde_json::to_value(snapshot).unwrap()["appearance"],
+        saved["appearance"]
+    );
+}
+
+#[test]
 fn builds_a_glanceable_snapshot_without_requerying_the_provider() {
     let config = AppConfig {
         stocks: vec![

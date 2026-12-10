@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import {
+  defaultAppearance,
   errorText,
   firstAlertError,
   firstPositionError,
@@ -19,8 +20,10 @@ import PositionSection from './components/PositionSection.vue'
 import AlertSection from './components/AlertSection.vue'
 import AlertToasts from './components/AlertToasts.vue'
 import DisplaySection from './components/DisplaySection.vue'
+import AppearanceSection from './components/AppearanceSection.vue'
 
 const config = ref<AppConfig | null>(null)
+const appearance = computed(() => config.value?.appearance ?? defaultAppearance)
 const preview = ref('···')
 const message = ref('')
 const errorMessage = ref('')
@@ -43,13 +46,14 @@ let previewRequest = 0
 let refreshStatusTimer: ReturnType<typeof setInterval> | null = null
 const REFRESH_STATUS_POLL_MS = 5_000
 
-type SettingsSection = 'stock' | 'position' | 'alerts' | 'display' | 'system'
+type SettingsSection = 'stock' | 'position' | 'alerts' | 'display' | 'appearance' | 'system'
 
 const SECTION_IDS: SettingsSection[] = [
   'stock',
   'position',
   'alerts',
   'display',
+  'appearance',
   'system',
 ]
 const SECTION_STORAGE_KEY = 'tickerbar.settings.section'
@@ -100,6 +104,11 @@ const settingsSections = [
     id: 'display',
     title: '菜单栏展示',
     subtitle: '决定菜单栏显示哪些数据、以什么格式显示',
+  },
+  {
+    id: 'appearance',
+    title: '外观',
+    subtitle: '为设置窗口和快捷速览选择外观与主题色',
   },
   {
     id: 'system',
@@ -154,7 +163,8 @@ function handleStockSelected() {
 
 async function loadConfig() {
   try {
-    config.value = await invoke<AppConfig>('get_config')
+    const stored = await invoke<AppConfig>('get_config')
+    config.value = { ...stored, appearance: stored.appearance ?? { ...defaultAppearance } }
     savedConfig.value = snapshot(config.value)
     await refreshPreview()
   } catch (error) {
@@ -361,7 +371,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="settings-shell">
+  <main class="settings-shell" :data-theme="appearance.mode" :data-accent="appearance.accent">
     <AlertToasts :toasts="toasts" @dismiss="dismissToast" />
     <div v-if="showOnboarding" class="onboarding-backdrop" data-testid="onboarding">
       <div
@@ -477,6 +487,19 @@ onMounted(() => {
             <span>显示</span>
           </button>
           <button
+            data-testid="nav-appearance"
+            type="button"
+            :aria-current="activeSection === 'appearance' ? 'page' : undefined"
+            :class="{ 'is-active': activeSection === 'appearance' }"
+            @click="activeSection = 'appearance'"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
+            </svg>
+            <span>外观</span>
+          </button>
+          <button
             data-testid="nav-system"
             type="button"
             :class="{ 'is-active': activeSection === 'system' }"
@@ -533,7 +556,7 @@ onMounted(() => {
         </header>
 
         <div class="workspace-scroll">
-          <div class="preview-card">
+          <div v-show="activeSection !== 'appearance'" class="preview-card">
             <div class="preview-meta">
               <span class="preview-label">
                 <i aria-hidden="true"></i>
@@ -582,6 +605,12 @@ onMounted(() => {
             v-show="activeSection === 'display'"
             :config="config"
             @refresh-preview="refreshPreview"
+          />
+
+          <AppearanceSection
+            v-if="activeSection === 'appearance'"
+            v-model="config.appearance"
+            :disabled="saving"
           />
 
           <section

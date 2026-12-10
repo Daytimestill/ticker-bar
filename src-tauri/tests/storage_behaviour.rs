@@ -63,6 +63,29 @@ fn saves_and_loads_the_complete_configuration() {
     assert!(!temporary_path(&path).exists());
 }
 
+#[test]
+fn appearance_round_trips_without_changing_older_config_defaults() {
+    let directory = TestDirectory::new("appearance");
+    let path = directory.config_path();
+    let mut saved = serde_json::to_value(AppConfig::default()).unwrap();
+    saved.as_object_mut().unwrap().remove("appearance");
+    let older: AppConfig = serde_json::from_value(saved.clone()).unwrap();
+    let older = serde_json::to_value(older).unwrap();
+    assert_eq!(
+        older["appearance"],
+        serde_json::json!({"mode": "dark", "accent": "iris"})
+    );
+
+    saved["appearance"] = serde_json::json!({"mode": "light", "accent": "ocean"});
+    let config: AppConfig = serde_json::from_value(saved.clone()).unwrap();
+    save_config(&path, &config).unwrap();
+    let restored = load_config(&path).unwrap().unwrap();
+    assert_eq!(
+        serde_json::to_value(restored).unwrap()["appearance"],
+        saved["appearance"]
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn saves_the_config_readable_only_by_the_current_user() {

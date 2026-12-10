@@ -335,3 +335,23 @@ pub(super) async fn save_user_config(
 
     Ok(config)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AccentColor, ColorMode};
+
+    #[test]
+    fn appearance_only_saves_can_skip_unrelated_runtime_updates() {
+        let saved = AppConfig::default();
+        let mut draft = saved.clone();
+        assert!(!only_appearance_changed(&saved, &draft));
+
+        draft.appearance.mode = ColorMode::Light;
+        draft.appearance.accent = AccentColor::Ocean;
+        assert!(only_appearance_changed(&saved, &draft));
+
+        draft.stocks[0].short_name = "新名称".into();
+        assert!(!only_appearance_changed(&saved, &draft));
+    }
+}

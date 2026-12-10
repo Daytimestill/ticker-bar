@@ -40,6 +40,34 @@ pub enum QuickViewSort {
     StockOrder,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ColorMode {
+    Light,
+    #[default]
+    #[serde(other)]
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AccentColor {
+    Ocean,
+    Pine,
+    Copper,
+    Rose,
+    #[default]
+    #[serde(other)]
+    Iris,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppearanceConfig {
+    pub mode: ColorMode,
+    pub accent: AccentColor,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayPreset {
     Price,
@@ -79,6 +107,8 @@ pub struct AppConfig {
     /// 速览列表默认把真实持仓放在最容易扫到的位置；也可完全跟随股票页的自定义顺序。
     #[serde(default = "default_quick_view_sort")]
     pub quick_view_sort: QuickViewSort,
+    #[serde(default)]
+    pub appearance: AppearanceConfig,
     pub tray_throttle_ms: u64,
 }
 
@@ -107,6 +137,7 @@ impl Default for AppConfig {
             quick_view_enabled: true,
             quick_view_shortcut: DEFAULT_QUICK_VIEW_SHORTCUT.into(),
             quick_view_sort: QuickViewSort::PositionFirst,
+            appearance: AppearanceConfig::default(),
             tray_throttle_ms: 3_000,
         }
     }
@@ -222,6 +253,7 @@ impl From<LegacyAppConfigV1> for AppConfig {
             quick_view_enabled: true,
             quick_view_shortcut: DEFAULT_QUICK_VIEW_SHORTCUT.into(),
             quick_view_sort: QuickViewSort::PositionFirst,
+            appearance: AppearanceConfig::default(),
             tray_throttle_ms: legacy.tray_throttle_ms,
         }
     }

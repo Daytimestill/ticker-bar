@@ -38,10 +38,10 @@ describe('settings layout wrapping rules', () => {
     )
   })
 
-  it('uses the approved graphite visual system instead of light cards', () => {
+  it('retains the graphite shell while providing a distinct light palette', () => {
     expect(stylesheet).toMatch(/--canvas:\s*#111217;/)
     expect(stylesheet).toMatch(/--surface:\s*rgb\(255 255 255 \/ 4%\);/)
-    expect(stylesheet).toMatch(/--accent:\s*#7c73f1;/)
+    expect(stylesheet).toMatch(/\[data-theme="light"\]\s*\{[^}]*color-scheme:\s*light;[^}]*--canvas:\s*#f6f7fa;/s)
     expect(stylesheet).toMatch(
       /\.settings-shell\s*\{[^}]*background:[^;}]*radial-gradient[^;}]*linear-gradient/s,
     )

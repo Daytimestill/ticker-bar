@@ -182,7 +182,7 @@ function selectAccent(accent: AppearanceConfig['accent']) {
 .mode-sample {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr);
-  min-block-size: 94px;
+  min-block-size: 86px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 6px;

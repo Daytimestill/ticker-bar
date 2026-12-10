@@ -24,5 +24,10 @@ tauri-plugin-single-instance = "2"
 time = { version = "0.3", features = ["formatting", "local-offset"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSNotification", "NSOperation", "NSString", "block2"] }
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

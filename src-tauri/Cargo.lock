@@ -4453,6 +4453,9 @@ dependencies = [
 name = "tickerbar"
 version = "0.2.2"
 dependencies = [
+ "block2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "reqwest",
  "rust_decimal",
  "serde",

@@ -306,6 +306,7 @@ pub(super) async fn save_user_config(
         .config
         .write()
         .map_err(|_| "无法保存设置：内部状态已损坏".to_owned())? = config.clone();
+    state.refresh_schedule_changed.notify_one();
 
     match prefetched {
         Some(updates) => {

@@ -1,11 +1,12 @@
-use std::{
-    sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
-};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager};
+use time::OffsetDateTime;
 
-use crate::{ConnectionState, ProviderError, ProviderKind, ProviderUpdate, QuoteProvider};
+use crate::{
+    AppConfig, ConnectionState, ProviderError, ProviderKind, ProviderUpdate, QuoteProvider,
+    provider::{QuoteWindow, quote_window},
+};
 
 use super::{
     MAX_BACKOFF_EXPONENT, MAX_REFRESH_INTERVAL_MS, MIN_REFRESH_INTERVAL_MS, RuntimeState,
@@ -15,10 +16,110 @@ use super::{
 /// 一轮刷新中逐股的抓取结果（symbol → 结果）。
 type StockFetchResults = Vec<(String, Result<ProviderUpdate, ProviderError>)>;
 
+#[derive(Debug, PartialEq, Eq)]
+enum AutoRefresh {
+    Fetch,
+    WaitUntil(OffsetDateTime),
+}
+
+const CLOSE_SETTLE_TIME: time::Duration = time::Duration::seconds(30);
+
+#[cfg(target_os = "macos")]
+pub(super) fn observe_system_wake(changed: std::sync::Arc<tokio::sync::Notify>) {
+    use block2::RcBlock;
+    use objc2_app_kit::{NSWorkspace, NSWorkspaceDidWakeNotification};
+
+    let center = NSWorkspace::sharedWorkspace().notificationCenter();
+    let block = RcBlock::new(move |_| changed.notify_one());
+    // SAFETY: the notification name is an AppKit constant; nil matches any
+    // sender/queue and the block captures only a thread-safe Tokio notifier.
+    // The notification center owns this one registration for the app lifetime.
+    let _observer = unsafe {
+        center.addObserverForName_object_queue_usingBlock(
+            Some(NSWorkspaceDidWakeNotification),
+            None,
+            None,
+            &block,
+        )
+    };
+}
+
+fn next_auto_refresh(
+    config: &AppConfig,
+    now: OffsetDateTime,
+    last_attempt: Option<OffsetDateTime>,
+    regular_due: OffsetDateTime,
+) -> AutoRefresh {
+    let Some(last_attempt) = last_attempt else {
+        // At launch there is no in-memory quote, even when all markets are closed.
+        return AutoRefresh::Fetch;
+    };
+    let due = match (config.provider == ProviderKind::Tencent)
+        .then(|| quote_window(&config.stocks, now))
+        .flatten()
+    {
+        Some(QuoteWindow::Trading { since }) if last_attempt < since => {
+            // A new session must not inherit the retry delay from the previous one.
+            now
+        }
+        Some(QuoteWindow::Closed {
+            last_close,
+            next_open,
+        }) => {
+            if let Some(close) = last_close.filter(|close| last_attempt < *close) {
+                (close + CLOSE_SETTLE_TIME).min(next_open)
+            } else {
+                next_open
+            }
+        }
+        Some(QuoteWindow::Trading { .. }) | None => regular_due,
+    };
+    if due <= now {
+        AutoRefresh::Fetch
+    } else {
+        AutoRefresh::WaitUntil(due)
+    }
+}
+
 pub(super) fn start_refresh_loop(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut consecutive_failures = 0_u32;
+        let mut last_attempt = None;
+        let mut last_finished = OffsetDateTime::now_utc();
         loop {
+            let state = app.state::<RuntimeState>();
+            let now = OffsetDateTime::now_utc();
+            let regular_due = |interval| {
+                let delay = refresh_delay_ms(interval, consecutive_failures);
+                last_finished + time::Duration::milliseconds(delay as i64)
+            };
+            let action = match state.config.read() {
+                Ok(config) => next_auto_refresh(
+                    &config,
+                    now,
+                    last_attempt,
+                    regular_due(config.tray_throttle_ms),
+                ),
+                Err(_) => {
+                    let due = regular_due(MIN_REFRESH_INTERVAL_MS);
+                    if now < due {
+                        AutoRefresh::WaitUntil(due)
+                    } else {
+                        AutoRefresh::Fetch
+                    }
+                }
+            };
+            if let AutoRefresh::WaitUntil(deadline) = action {
+                // Notify carries a permit if the watchlist changes or macOS wakes
+                // between computing the deadline and starting this wait.
+                tokio::select! {
+                    _ = tokio::time::sleep((deadline - now).unsigned_abs()) => {},
+                    _ = state.refresh_schedule_changed.notified() => {},
+                }
+                continue;
+            }
+
+            last_attempt = Some(now);
             // 每次刷新放进独立任务：即使刷新链路 panic，也只损失本轮，
             // 循环本身继续存活，避免菜单栏从此停在旧数据上。
             let refresh_app = app.clone();
@@ -34,14 +135,7 @@ pub(super) fn start_refresh_loop(app: AppHandle) {
                 }
             }
 
-            let configured_interval = app
-                .state::<RuntimeState>()
-                .config
-                .read()
-                .map(|config| config.tray_throttle_ms)
-                .unwrap_or(MIN_REFRESH_INTERVAL_MS);
-            let delay = refresh_delay_ms(configured_interval, consecutive_failures);
-            tokio::time::sleep(Duration::from_millis(delay)).await;
+            last_finished = OffsetDateTime::now_utc();
         }
     });
 }
@@ -290,12 +384,12 @@ mod tests {
             AutoRefresh::Fetch
         );
         assert_eq!(
-            next_auto_refresh(&config, saturday, Some(saturday), sat_add_second(saturday)),
+            next_auto_refresh(&config, saturday, Some(saturday), second_later(saturday)),
             AutoRefresh::WaitUntil(monday)
         );
     }
 
-    fn sat_add_second(value: OffsetDateTime) -> OffsetDateTime {
+    fn second_later(value: OffsetDateTime) -> OffsetDateTime {
         value + time::Duration::SECOND
     }
 
@@ -320,7 +414,7 @@ mod tests {
         let christmas = at(2026, Month::December, 25, 10, 0, 0);
         let monday = at(2026, Month::December, 28, 9, 30, 0);
         assert_eq!(
-            next_auto_refresh(&hk, christmas, Some(christmas), sat_add_second(christmas)),
+            next_auto_refresh(&hk, christmas, Some(christmas), second_later(christmas)),
             AutoRefresh::WaitUntil(monday)
         );
         assert_eq!(
@@ -342,7 +436,7 @@ mod tests {
         let eve = at(2026, Month::December, 24, 13, 1, 0);
         let monday = at(2026, Month::December, 28, 9, 30, 0);
         assert_eq!(
-            next_auto_refresh(&config, eve, Some(eve), sat_add_second(eve)),
+            next_auto_refresh(&config, eve, Some(eve), second_later(eve)),
             AutoRefresh::WaitUntil(monday)
         );
     }

@@ -9,12 +9,13 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
-    sync::{Mutex, RwLock, atomic::AtomicBool},
+    sync::{Arc, Mutex, RwLock, atomic::AtomicBool},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use tauri::Manager;
 use time::OffsetDateTime;
+use tokio::sync::Notify;
 
 use crate::{
     AppConfig, CONFIG_SCHEMA_VERSION, ConnectionState, MockQuoteProvider, ProviderError,
@@ -63,6 +64,8 @@ pub struct RuntimeState {
     first_run: AtomicBool,
     /// 刷新重入标记：定时循环、「立即刷新」、保存设置三个触发源互斥。
     refreshing: AtomicBool,
+    /// Re-evaluate a sleeping quote schedule on wake or after preferences change.
+    refresh_schedule_changed: Arc<Notify>,
 }
 
 impl RuntimeState {
@@ -82,6 +85,7 @@ impl RuntimeState {
             config_path,
             first_run: AtomicBool::new(first_run),
             refreshing: AtomicBool::new(false),
+            refresh_schedule_changed: Arc::new(Notify::new()),
         })
     }
 
@@ -177,6 +181,10 @@ pub fn run() {
 
             build_tray(app.handle())?;
             update_tray(app.handle()).map_err(std::io::Error::other)?;
+            #[cfg(target_os = "macos")]
+            refresh::observe_system_wake(
+                app.state::<RuntimeState>().refresh_schedule_changed.clone(),
+            );
             start_refresh_loop(app.handle().clone());
             // 首次启动纯菜单栏应用容易让人找不到入口：自动打开设置窗展示引导。
             if first_run {

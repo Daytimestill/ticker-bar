@@ -4,27 +4,33 @@
 
 行情来自腾讯免费接口，无需注册、无需密钥、不登录券商账户。
 
-<img src="docs/images/menubar.png" alt="菜单栏显示当前价、涨跌幅与持仓收益" width="180">
+<img src="docs/images/menubar.png" alt="菜单栏显示当前价、涨跌幅与持仓收益（示意）" width="180">
 
 就是菜单栏上这一小条。显示哪些数据、什么格式，都可以自己定。
 
-> 下方截图中的股票与持仓均为演示数据。
+> 图片基于 [0.2.2 公开测试版](https://github.com/Daytimestill/ticker-bar/releases/tag/v0.2.2-beta)，股票、行情及持仓均为演示数据。菜单栏与下拉为示意图，实际外观随 macOS 主题而变。
 
 ## 功能
 
 ### 点开看全部持仓
 
-<img src="docs/images/dropdown.png" alt="下拉列表展示全部股票与多币种合计" width="420">
+<img src="docs/images/dropdown.png" alt="菜单栏下拉列表展示当前股票与多币种合计（示意）" width="400">
 
 最多 8 只股票，一次请求批量刷新（固定 3 秒），点任意行即可切换菜单栏显示哪只。
 
 **多币种按币种分开合计，绝不相加**——没有汇率数据源，港币与人民币混加只会得出看似精确的错误数字。
 
+### 菜单栏放不下？用快捷键速览
+
+<img src="docs/images/quick-view.png" alt="实时速览显示分币种的总持仓收益、股票现价和涨跌，右上角可进入设置" width="380">
+
+默认按 `⌃⌘T`（Control + Command + T）打开速览，再按一次或按 Esc 收起；也可以在「设置 → 系统」换绑快捷键。
+
 ### 到价提醒
 
-<img src="docs/images/notification.png" alt="提醒触发时的 macOS 通知横幅" width="520">
+<img src="docs/images/notification.png" alt="试发价格提醒后，TickerBar 设置窗口内出现的提示" width="360">
 
-价格、涨跌幅、持仓收益到达阈值时发系统通知。采用**穿越触发**——回落后再次越过才响，不会在阈值附近反复轰炸。
+价格、涨跌幅、持仓收益到达阈值时发系统通知。采用**穿越触发**——回落后再次越过才响，不会在阈值附近反复轰炸。上图是设置窗口内收到提醒时的提示，后台则由 macOS 显示通知。
 
 通知文案可完全自定义（比如换成「今天吃了三斤肉」），也可以设为静默。休市期间用「试发」就能验证通知链路，不必等开盘。
 
